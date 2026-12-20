@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Личная доска планов — понятный инструмент для фокуса и результата.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f6f1eb">
+  <title>Доска планов</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/plans.css">
+  <script>
+    // Тема и палитра до отрисовки, чтобы не было вспышки.
+    try {
+      var s = JSON.parse(localStorage.getItem('focusBoard.v2') || '{}');
+      var settings = s.settings || {};
+      var theme = settings.theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      if (settings.palette) document.documentElement.dataset.palette = settings.palette;
+      if (settings.palette === 'custom' && settings.customAccent) {
+        var hex = settings.customAccent;
+        function mix(a, b, r) {
+          var ah = a.replace('#',''), bh = b.replace('#','');
+          if (ah.length === 3) ah = ah.split('').map(function(c){return c+c;}).join('');
+          if (bh.length === 3) bh = bh.split('').map(function(c){return c+c;}).join('');
+          var an = parseInt(ah,16), bn = parseInt(bh,16);
+          var ar=(an>>16)&255, ag=(an>>8)&255, ab=an&255;
+          var br=(bn>>16)&255, bg=(bn>>8)&255, bb=bn&255;
+          return '#' + [ar+(br-ar)*r, ag+(bg-ag)*r, ab+(bb-ab)*r].map(function(v){return Math.round(v).toString(16).padStart(2,'0');}).join('');
+        }
+        document.documentElement.style.setProperty('--accent-custom', hex);
+        document.documentElement.style.setProperty('--accent-hover-custom', mix(hex,'#000000',0.12));
+        document.documentElement.style.setProperty('--accent-soft-custom', mix(hex,'#ffffff',0.42));
+        document.documentElement.style.setProperty('--accent-pale-custom', mix(hex,'#ffffff',0.72));
+        document.documentElement.style.setProperty('--accent-custom-dark', mix(hex,'#000000',0.16));
+        document.documentElement.style.setProperty('--accent-hover-dark-custom', mix(hex,'#ffffff',0.12));
+        document.documentElement.style.setProperty('--accent-soft-dark-custom', mix(hex,'#000000',0.38));
+        document.documentElement.style.setProperty('--accent-pale-dark-custom', mix(hex,'#1d1a17',0.72));
+      }
+    } catch (e) {
+      document.documentElement.dataset.theme = 'light';
+    }
+  </script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor" opacity="0.9"/>
+            <rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor" opacity="0.35"/>
+            <rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" opacity="0.35"/>
+            <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor" opacity="0.6"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Ruslan Board</span>
+          <span class="brand-tag">личная доска планов</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="date-chip" id="dateChip" aria-label="Сегодняшняя дата">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 2v3M16 2v3M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span id="dateText"></span>
+        </div>
+        <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="Переключить тему" title="Светлая / тёмная тема">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="Открыть панель управления" aria-controls="settingsPanel" aria-expanded="false">
+          <span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Рабочее пространство</p>
+          <h1 class="hero-title"><span id="greetingText">Добрый день</span>, <span class="hero-name" id="heroName">Руслан</span></h1>
+          <p class="hero-sub">Ясные цели. Спокойный фокус. Уверенный результат.</p>
+        </div>
+        <div class="hero-progress">
+          <div class="progress-ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="progress-ring-bg" cx="60" cy="60" r="52"/>
+              <circle class="progress-ring-fill" id="progressRing" cx="60" cy="60" r="52"/>
+            </svg>
+            <div class="progress-ring-label">
+              <span class="progress-percent" id="progressPercent">0%</span>
+              <span class="progress-caption">выполнено</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="Сводка">
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-total" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+          <div>
+            <p class="stat-value" id="statTotal">0</p>
+            <p class="stat-label">Всего планов</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-focus" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+          <div>
+            <p class="stat-value" id="statFocus">0</p>
+            <p class="stat-label">В фокусе</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-done" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div>
+            <p class="stat-value" id="statDone">0</p>
+            <p class="stat-label">Выполнено</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="composer" aria-label="Добавить план">
+        <div class="composer-head">
+          <div>
+            <h2 class="section-title">Новый план</h2>
+            <p class="section-sub">Запишите задачу, а затем перетащите карточку в нужную колонку — как будто ставите её на своё место.</p>
+          </div>
+        </div>
+        <form class="composer-form" id="taskForm" autocomplete="off">
+          <label class="field field-grow">
+            <span class="field-label">Что нужно сделать</span>
+            <input class="input" id="taskTitle" type="text" name="title" placeholder="Например: Подготовить предложение для партнёра" maxlength="120" required>
+          </label>
+          <label class="field">
+            <span class="field-label">Приоритет</span>
+            <select class="input" id="taskPriority" name="priority">
+              <option value="high">Высокий</option>
+              <option value="medium" selected>Средний</option>
+              <option value="low">Низкий</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Колонка</span>
+            <select class="input" id="taskColumn" name="column">
+              <option value="todo" selected>Планы</option>
+              <option value="doing">В фокусе</option>
+              <option value="done">Готово</option>
+            </select>
+          </label>
+          <div class="field field-action">
+            <span class="field-label" aria-hidden="true">&nbsp;</span>
+            <button class="btn-primary" type="submit">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span>Добавить</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="composer-draft" id="composerDraft" aria-live="polite">
+          <div class="draft-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>Карточка готова — возьмите и перетащите на доску</span>
+          </div>
+          <div class="draft-token" id="draftToken" draggable="true" tabindex="0" role="button" aria-label="Перетащите карточку на доску">
+            <span class="draft-token-grip" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M8 6h.01M8 12h.01M8 18h.01M16 6h.01M16 12h.01M16 18h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <span class="draft-token-body">
+              <span class="draft-token-title" id="draftTokenTitle">Новая задача</span>
+              <span class="draft-token-meta" id="draftTokenMeta">Средний приоритет</span>
+            </span>
+            <span class="draft-token-hint" aria-hidden="true">перетащите</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="board" aria-label="Доска планов">
+        <div class="board-head">
+          <div>
+            <h2 class="section-title">Доска</h2>
+            <p class="section-sub">Перемещайте планы между этапами и отмечайте результат.</p>
+          </div>
+          <div class="board-filter">
+            <label class="filter-label" for="priorityFilter">Фильтр</label>
+            <select class="input input-sm" id="priorityFilter">
+              <option value="all" selected>Все приоритеты</option>
+              <option value="high">Только высокий</option>
+              <option value="medium">Только средний</option>
+              <option value="low">Только низкий</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="board-grid" id="boardGrid">
+          <div class="column" data-column="todo">
+            <div class="column-head">
+              <div class="column-title-wrap">
+                <span class="column-dot dot-todo" aria-hidden="true"></span>
+                <h3 class="column-title">Планы</h3>
+              </div>
+              <span class="column-count" id="count-todo">0</span>
+            </div>
+            <p class="column-hint">Идеи и задачи на очереди</p>
+            <div class="task-list" id="list-todo" data-column="todo"></div>
+          </div>
+
+          <div class="column" data-column="doing">
+            <div class="column-head">
+              <div class="column-title-wrap">
+                <span class="column-dot dot-doing" aria-hidden="true"></span>
+                <h3 class="column-title">В фокусе</h3>
+              </div>
+              <span class="column-count" id="count-doing">0</span>
+            </div>
+            <p class="column-hint">То, над чем вы работаете сейчас</p>
+            <div class="task-list" id="list-doing" data-column="doing"></div>
+          </div>
+
+          <div class="column" data-column="done">
+            <div class="column-head">
+              <div class="column-title-wrap">
+                <span class="column-dot dot-done" aria-hidden="true"></span>
+                <h3 class="column-title">Готово</h3>
+              </div>
+              <span class="column-count" id="count-done">0</span>
+            </div>
+            <p class="column-hint">Завершённые дела и победы</p>
+            <div class="task-list" id="list-done" data-column="done"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Ruslan Board — ваши планы под контролем.</p>
+      <p class="footer-note">Данные сохраняются в этом браузере.</p>
+    </footer>
+  </div>
+
+  <div class="panel-overlay" id="panelOverlay" aria-hidden="true">
+    <aside class="panel" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+      <div class="panel-head">
+        <div>
+          <p class="panel-eyebrow">Панель управления</p>
+          <h2 class="panel-title" id="panelTitle">Настройки</h2>
+        </div>
+        <button class="icon-btn close-btn" id="closePanelBtn" type="button" aria-label="Закрыть панель">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="panel-body">
+        <div class="panel-section">
+          <h3 class="panel-section-title">Профиль</h3>
+          <label class="field">
+            <span class="field-label">Ваше имя</span>
+            <input class="input" id="settingName" type="text" placeholder="Например: Руслан" maxlength="40">
+          </label>
+          <p class="field-hint">Имя отображается в приветствии на главном экране.</p>
+        </div>
+
+        <div class="panel-section">
+          <h3 class="panel-section-title">Тема</h3>
+          <div class="theme-options" role="group" aria-label="Выбор темы">
+            <button class="theme-option" type="button" data-theme-value="light">
+              <span class="theme-option-visual theme-visual-light" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-option-label">Светлая</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-value="dark">
+              <span class="theme-option-visual theme-visual-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-option-label">Тёмная</span>
+            </button>
+          </div>
+          <p class="field-hint">Тема меняется сразу и сохраняется в этом браузере.</p>
+        </div>
+
+        <div class="panel-section">
+          <h3 class="panel-section-title">Цветовая палитра</h3>
+          <div class="palette-grid" id="paletteGrid" role="group" aria-label="Выбор цветовой палитры">
+            <button class="palette-option" type="button" data-palette="warm" aria-label="Тёплая палитра">
+              <span class="palette-swatches"><i style="background:#a67c52"></i><i style="background:#d8b48f"></i><i style="background:#f3eadf"></i></span>
+              <span class="palette-label">Тёплая</span>
+            </button>
+            <button class="palette-option" type="button" data-palette="sand" aria-label="Песочная палитра">
+              <span class="palette-swatches"><i style="background:#b28a68"></i><i style="background:#d9c3ac"></i><i style="background:#f6eee4"></i></span>
+              <span class="palette-label">Песок</span>
+            </button>
+            <button class="palette-option" type="button" data-palette="olive" aria-label="Оливковая палитра">
+              <span class="palette-swatches"><i style="background:#7d8a68"></i><i style="background:#aab597"></i><i style="background:#eef1e8"></i></span>
+              <span class="palette-label">Олива</span>
+            </button>
+            <button class="palette-option" type="button" data-palette="ocean" aria-label="Океан палитра">
+              <span class="palette-swatches"><i style="background:#5a7f9b"></i><i style="background:#9ab6cb"></i><i style="background:#e9f1f6"></i></span>
+              <span class="palette-label">Океан</span>
+            </button>
+            <button class="palette-option" type="button" data-palette="plum" aria-label="Сливовая палитра">
+              <span class="palette-swatches"><i style="background:#8a6b8f"></i><i style="background:#bf9fc4"></i><i style="background:#f4eef5"></i></span>
+              <span class="palette-label">Слива</span>
+            </button>
+            <button class="palette-option" type="button" data-palette="graphite" aria-label="Графитовая палитра">
+              <span class="palette-swatches"><i style="background:#6b6f76"></i><i style="background:#a7abb2"></i><i style="background:#eef0f2"></i></span>
+              <span class="palette-label">Графит</span>
+            </button>
+          </div>
+
+          <div class="custom-palette">
+            <div class="setting-row-text">
+              <span class="setting-row-label">Свой акцентный цвет</span>
+              <span class="setting-row-desc">Выберите любой цвет — остальные оттенки подстроятся автоматически.</span>
+            </div>
+            <div class="custom-palette-controls">
+              <label class="color-input-wrap" title="Выбрать цвет">
+                <input type="color" id="customAccent" value="#a67c52" aria-label="Свой акцентный цвет">
+              </label>
+              <button class="btn-secondary btn-mini" id="resetPaletteBtn" type="button">Сбросить</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3 class="panel-section-title">Отображение</h3>
+          <label class="setting-row">
+            <div class="setting-row-text">
+              <span class="setting-row-label">Показывать выполненные</span>
+              <span class="setting-row-desc">Отображать задачи в колонке «Готово».</span>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="settingShowDone" checked>
+              <span class="switch-slider" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="setting-row">
+            <div class="setting-row-text">
+              <span class="setting-row-label">Компактный режим</span>
+              <span class="setting-row-desc">Более плотные карточки, чтобы видеть больше планов.</span>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="settingCompact">
+              <span class="switch-slider" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+
+        <div class="panel-section">
+          <h3 class="panel-section-title">Фокус дня</h3>
+          <div class="focus-note">
+            <div class="focus-note-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/></svg>
+            </div>
+            <p id="focusNoteText">Определите 1–3 главные задачи на день и держите их в колонке «В фокусе».</p>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3 class="panel-section-title">Данные</h3>
+          <div class="panel-actions">
+            <button class="btn-secondary" id="clearDoneBtn" type="button">Очистить выполненные</button>
+            <button class="btn-danger" id="resetAllBtn" type="button">Сбросить все данные</button>
+          </div>
+          <p class="field-hint">Сброс удалит все планы и настройки из этого браузера.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="js/plans.js"></script>
+</body>
+</html>
